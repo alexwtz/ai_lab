@@ -1,0 +1,63 @@
+services:
+  hermes:
+    image: nousresearch/hermes-agent:latest
+    container_name: hermes
+    restart: unless-stopped
+    volumes:
+      - ./hermes-data2:/opt/data
+      #execute once : docker exec hermes cat /opt/data/auth_config.yaml >> /opt/data/config.yaml
+      - ./auth_config.yaml:/opt/data/auth_config.yaml
+      - /workspace:/opt/hermes/workspace
+    command: >
+      sh -c "
+        hermes gateway &
+        hermes dashboard --port 9119 --host 0.0.0.0 &
+        tail -f /dev/null
+      "
+    env_file:
+      - .env
+    #environment:
+    #  HERMES_LOG_LEVEL: info
+    #  TZ: Europe/Zurich
+    #  HERMES_GATEWAY_HOST: "0.0.0.0"
+    #  HERMES_DASHBOARD_HOST: "0.0.0.0"
+    ports:
+      #- "9119:9119"   # dashboard, bound to localhost only
+      - "8765:8765"             # gateway HTTP for inbound webhooks
+      - "8642:8642"   # API
+    #mem_limit: 2g
+    #cpus: 2.0
+#    healthcheck:
+#      test: ["CMD", "hermes", "doctor", "--quiet"]
+#      interval: 60s
+#      timeout: 30s
+#      retries: 3
+#      start_period: 90s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    networks:
+      - ai-network
+    labels:
+      # --- Labels for the 'hermes' router and service ---
+      - "traefik.enable=true"
+      - "traefik.http.routers.hermes.rule=Host(`hermes.ai.alexwtz.ch`)"
+      - "traefik.http.routers.hermes.entrypoints=web"
+      # NEW: Explicitly link the 'hermes' router to the 'hermes' service
+      - "traefik.http.routers.hermes.service=hermes"
+      - "traefik.http.services.hermes.loadbalancer.server.port=9119"
+
+      # --- Labels for the 'hermesapi' router and service ---
+      - "traefik.http.routers.hermesapi.rule=Host(`api.ai.alexwtz.ch`)"
+      - "traefik.http.routers.hermesapi.entrypoints=web"
+      # NEW: Explicitly link the 'hermesapi' router to the 'hermesapi' service
+      - "traefik.http.routers.hermesapi.service=hermesapi"
+      - "traefik.http.services.hermesapi.loadbalancer.server.port=8642"
+
+      # --- Network label ---
+      - "traefik.docker.network=ai-network"
+networks:
+  ai-network:
+    external: true

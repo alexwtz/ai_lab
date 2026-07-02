@@ -1,0 +1,49 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    ports: ["11434:11434"]
+    volumes:
+      - ./ollama_data:/root/.ollama
+    restart: unless-stopped
+
+    # Uncomment below to run on GPU support
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: ${OLLAMA_GPU_DRIVER-nvidia}
+              count: ${OLLAMA_GPU_COUNT-1}
+              capabilities:
+                - gpu
+    networks:
+      - ai-network
+    labels:
+      - "traefik.enable=false"  # Explicitly disable for Ollama
+
+
+  ollama-webui:
+    image: ghcr.io/ollama-webui/ollama-webui:main
+    container_name: ollama-webui
+    ports: ["3000:8080"]
+    volumes:
+      - ./ollama-webui:/app/backend/data
+    depends_on:
+      - ollama
+    environment:
+      - 'OLLAMA_API_BASE_URL=http://ollama:11434/api'
+    restart: unless-stopped
+    networks:
+      - ai-network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.ollama-webui.rule=Host(`chat.ai.alexwtz.ch`)"
+      - "traefik.http.routers.ollama-webui.entrypoints=web"
+      - "traefik.http.services.ollama-webui.loadbalancer.server.port=8080"
+      - "traefik.docker.network=ai-network"
+
+
+networks:
+  ai-network:
+    driver: bridge
+    external: true  # Use existing network if it exists

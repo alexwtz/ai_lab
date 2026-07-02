@@ -1,0 +1,49 @@
+services:
+  traefik:
+    image: traefik:v3.7.5 #2.11
+    container_name: traefik-second
+    restart: unless-stopped
+    command:
+      - "--api=true"
+      - "--api.dashboard=true"
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--entrypoints.web.address=:80" # Listen on port 80 instead of 443
+    labels:
+      - "traefik.enable=true"
+      # Dashboard
+      - "traefik.http.routers.dashboard2.rule=Host(`192.168.42.246`)"
+      - "traefik.http.routers.dashboard2.entrypoints=web"
+      - "traefik.http.routers.dashboard2.service=api@internal"
+      - "traefik.docker.network=ai-network"
+    ports:
+      - "80:80"
+    volumes:
+      # --- ADD THIS LINE TO FIX THE CONNECTION ERROR ---
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - ai-network
+
+#  static-webpage:
+#    image: nginx:alpine
+#    container_name: ai-chat-webpage
+#    restart: unless-stopped
+#    ports:
+#      - 8080:80
+#    volumes:
+#      - ./html:/usr/share/nginx/html:ro
+#    labels:
+#      - "traefik.enable=true"
+#      - "traefik.http.routers.chat-ai.rule=Host(`hermes.ai.alexwtz.ch`)"
+#      - "traefik.http.routers.chat-ai.rule=PathPrefix(`/`)"
+#      #- "traefik.http.routers.chat-ai.entrypoints=web"
+#      - "traefik.http.services.chat-ai.loadbalancer.server.port=80"
+#      - "traefik.docker.network=ai-network"
+#    networks:
+#      - ai-network
+
+networks:
+  ai-network:
+    name: ai-network  # Explicitly set the network name
+    driver: bridge
+
